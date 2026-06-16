@@ -1,0 +1,69 @@
+type: metrics_view
+
+display_name: Revenue
+description: Monthly MRR movement at company grain
+
+model: revenue
+
+timeseries: report_month
+smallest_time_grain: month
+
+dimensions:
+  - name: company_name
+    column: company_name
+  - name: company_tier
+    column: company_tier
+  - name: region
+    column: region
+  - name: movement_type
+    column: movement_type
+    display_name: Movement Type
+  - name: is_enterprise
+    column: is_enterprise
+    display_name: Enterprise
+  - name: is_paying
+    column: is_paying
+    display_name: Paying
+
+measures:
+  - name: active_mrr
+    display_name: Active MRR
+    expression: SUM(active_mrr)
+    format_preset: currency_usd
+
+  - name: new_mrr
+    display_name: New MRR
+    expression: SUM(new_mrr)
+    format_preset: currency_usd
+
+  - name: churned_mrr
+    display_name: Churned MRR
+    expression: SUM(churned_mrr)
+    format_preset: currency_usd
+    lower_is_better: true
+
+  - name: retained_mrr
+    display_name: Retained MRR
+    expression: SUM(retained_mrr)
+    format_preset: currency_usd
+
+  - name: net_new_mrr
+    display_name: Net New MRR
+    expression: SUM(new_mrr) - SUM(churned_mrr)
+    format_preset: currency_usd
+
+  - name: active_companies
+    display_name: Active Companies
+    expression: COUNT(DISTINCT CASE WHEN active_mrr > 0 THEN company_id END)
+    format_preset: humanize
+
+  - name: new_logos
+    display_name: New Logos
+    expression: COUNT(DISTINCT CASE WHEN is_new THEN company_id END)
+    format_preset: humanize
+
+  - name: churned_logos
+    display_name: Churned Logos
+    expression: COUNT(DISTINCT CASE WHEN is_churned THEN company_id END)
+    format_preset: humanize
+    lower_is_better: true

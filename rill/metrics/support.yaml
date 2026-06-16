@@ -1,0 +1,71 @@
+type: metrics_view
+
+display_name: Support Operations
+description: Monthly support efficiency and SLA performance by company
+
+model: support
+
+timeseries: report_month
+smallest_time_grain: month
+
+dimensions:
+  - name: company_name
+    column: company_name
+  - name: company_tier
+    column: company_tier
+  - name: region
+    column: region
+  - name: is_enterprise
+    column: is_enterprise
+    display_name: Enterprise
+  - name: is_paying
+    column: is_paying
+    display_name: Paying
+
+measures:
+  - name: thread_volume
+    display_name: Thread Volume
+    expression: SUM(thread_volume)
+    format_preset: humanize
+
+  - name: threads_resolved
+    display_name: Resolved Threads
+    expression: SUM(threads_resolved)
+    format_preset: humanize
+
+  - name: resolution_rate
+    display_name: Resolution Rate
+    expression: ROUND(100.0 * SUM(threads_resolved) / NULLIF(SUM(thread_volume), 0), 1)
+    format_d3: ".1f"
+    valid_percent_of_total: false
+
+  - name: avg_frt_mins
+    display_name: Avg FRT (mins)
+    expression: ROUND(SUM(avg_frt_mins * frt_threads_with_response) / NULLIF(SUM(frt_threads_with_response), 0), 1)
+    format_d3: ",.0f"
+    valid_percent_of_total: false
+    lower_is_better: true
+
+  - name: avg_ttr_mins
+    display_name: Avg TTR (mins)
+    expression: ROUND(SUM(avg_ttr_mins * ttr_threads_resolved) / NULLIF(SUM(ttr_threads_resolved), 0), 1)
+    format_d3: ",.0f"
+    valid_percent_of_total: false
+    lower_is_better: true
+
+  - name: escalations
+    display_name: Escalations
+    expression: SUM(escalations)
+    format_preset: humanize
+    lower_is_better: true
+
+  - name: high_priority_threads
+    display_name: High Priority Threads
+    expression: SUM(high_priority_threads)
+    format_preset: humanize
+
+  - name: sla_breaches
+    display_name: SLA Breaches
+    expression: SUM(sla_breach_count)
+    format_preset: humanize
+    lower_is_better: true

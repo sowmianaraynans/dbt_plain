@@ -649,6 +649,7 @@ models:
         tests:
           - not_null
           - accepted_values:
+              name: fact_company_mrr_monthly_movement_type
               values: ['new', 'retained', 'churned', 'inactive']
 
 

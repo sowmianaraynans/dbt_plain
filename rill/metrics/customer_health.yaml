@@ -1,0 +1,59 @@
+type: metrics_view
+
+display_name: Customer Health
+description: Customer health distribution by company tier
+
+model: customer_health
+
+dimensions:
+  - name: company_tier
+    column: company_tier
+    display_name: Tier
+
+measures:
+  - name: active_customers
+    display_name: Active Customers
+    expression: SUM(active_customers)
+    format_preset: humanize
+
+  - name: healthy_customers
+    display_name: Healthy
+    expression: SUM(healthy)
+    format_preset: humanize
+
+  - name: at_risk_customers
+    display_name: At Risk
+    expression: SUM(at_risk)
+    format_preset: humanize
+    lower_is_better: true
+
+  - name: needs_attention
+    display_name: Needs Attention
+    expression: SUM(needs_attention)
+    format_preset: humanize
+    lower_is_better: true
+
+  - name: churned_customers
+    display_name: Churned
+    expression: SUM(churned_customers)
+    format_preset: humanize
+    lower_is_better: true
+
+  - name: intervention_queue
+    display_name: Intervention Queue
+    expression: SUM(intervention_queue)
+    format_preset: humanize
+    lower_is_better: true
+
+  - name: avg_at_risk_pct
+    display_name: Avg At-Risk %
+    expression: ROUND(AVG(at_risk_pct_of_active) * 100, 1)
+    format_d3: ".1f"
+    valid_percent_of_total: false
+    lower_is_better: true
+
+  - name: avg_healthy_pct
+    display_name: Avg Healthy %
+    expression: ROUND(AVG(healthy_pct_of_active) * 100, 1)
+    format_d3: ".1f"
+    valid_percent_of_total: false

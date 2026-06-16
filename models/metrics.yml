@@ -335,6 +335,11 @@ semantic_models:
         description: Companies active both this month and last month.
         agg: sum
         expr: "CASE WHEN is_retained THEN 1 ELSE 0 END"
+      - name: net_new_mrr_sum
+        label: Net New MRR Sum
+        description: new_mrr minus churned_mrr per company, summed across all companies.
+        agg: sum
+        expr: "new_mrr - churned_mrr"
 
 
 # ── Metrics ────────────────────────────────────────────────────────────────────

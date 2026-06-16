@@ -1,0 +1,67 @@
+# Metrics view YAML
+# Reference documentation: https://docs.rilldata.com/reference/project-files/metrics-views
+# This file was generated using AI.
+
+version: 1
+type: metrics_view 
+
+display_name: Customer Health
+connector: duckdb
+model: customer_health
+
+dimensions:
+  - name: company_tier
+    display_name: Company Tier
+    column: company_tier
+
+measures:
+  - name: total_customers_sum_measure
+    display_name: Total Customers (Sum)
+    expression: SUM(total_customers)
+    description: Total number of customers summed across all rows/tiers.
+    format_preset: humanize
+  - name: active_customers_sum_measure
+    display_name: Active Customers (Sum)
+    expression: SUM(active_customers)
+    description: Total number of active customers summed across all rows/tiers.
+    format_preset: humanize
+  - name: churned_customers_sum_measure
+    display_name: Churned Customers (Sum)
+    expression: SUM(churned_customers)
+    description: Total number of churned customers summed across all rows/tiers.
+    format_preset: humanize
+  - name: new_customers_sum_measure
+    display_name: New Customers (Sum)
+    expression: SUM(new_customers)
+    description: Total number of new customers summed across all rows/tiers.
+    format_preset: humanize
+  - name: healthy_customers_sum_measure
+    display_name: Healthy Customers (Sum)
+    expression: SUM(healthy)
+    description: Total number of healthy customers summed across all rows/tiers.
+    format_preset: humanize
+  - name: at_risk_customers_sum_measure
+    display_name: At-Risk Customers (Sum)
+    expression: SUM(at_risk)
+    description: Total number of at-risk customers summed across all rows/tiers.
+    format_preset: humanize
+  - name: needs_attention_customers_sum_measure
+    display_name: Needs Attention Customers (Sum)
+    expression: SUM(needs_attention)
+    description: Total number of customers needing attention summed across all rows/tiers.
+    format_preset: humanize
+  - name: intervention_queue_sum_measure
+    display_name: Intervention Queue (Sum)
+    expression: SUM(intervention_queue)
+    description: Total number of customers in the intervention queue summed across all rows/tiers.
+    format_preset: humanize
+  - name: avg_churn_pct_measure
+    display_name: Average Churn %
+    expression: AVG(churn_pct)
+    description: Average churn percentage across rows/tiers.
+    format_preset: humanize
+  - name: avg_healthy_pct_of_active_measure
+    display_name: Average Healthy % of Active
+    expression: AVG(healthy_pct_of_active)
+    description: Average percentage of active customers that are healthy across rows/tiers.
+    format_preset: humanize
