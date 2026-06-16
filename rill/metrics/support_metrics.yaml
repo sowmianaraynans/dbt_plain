@@ -1,0 +1,86 @@
+# Metrics view YAML
+# Reference documentation: https://docs.rilldata.com/reference/project-files/metrics-views
+# This file was generated using AI.
+
+version: 1
+type: metrics_view 
+
+display_name: Support Metrics
+connector: duckdb
+model: support
+timeseries: report_month
+
+dimensions:
+  - name: report_month
+    display_name: Report Month
+    column: report_month
+  - name: company_id
+    display_name: Company Id
+    column: company_id
+  - name: company_name
+    display_name: Company Name
+    column: company_name
+  - name: company_tier
+    display_name: Company Tier
+    column: company_tier
+  - name: region
+    display_name: Region
+    column: region
+  - name: is_enterprise
+    display_name: Is Enterprise
+    column: is_enterprise
+  - name: is_paying
+    display_name: Is Paying
+    column: is_paying
+
+measures:
+  - name: row_count_measure
+    display_name: Total Rows
+    expression: COUNT(*)
+    description: Total number of records in the support table.
+    format_preset: humanize
+  - name: total_mrr_usd_measure
+    display_name: Total MRR (USD)
+    expression: SUM(mrr_usd)
+    description: Sum of monthly recurring revenue in USD across all records.
+    format_preset: humanize
+  - name: average_mrr_usd_measure
+    display_name: Average MRR (USD)
+    expression: AVG(mrr_usd)
+    description: Average monthly recurring revenue in USD per record.
+    format_preset: humanize
+  - name: total_customers
+    display_name: Total Customers
+    expression: SUM(total_customers)
+    description: Total number of customers summed across records.
+    format_preset: humanize
+  - name: total_active_customers_measure
+    display_name: Total Active Customers
+    expression: SUM(active_customers)
+    description: Total number of active customers summed across records.
+    format_preset: humanize
+  - name: total_at_risk_customers_measure
+    display_name: Total At-Risk Customers
+    expression: SUM(at_risk_customers)
+    description: Total number of at-risk customers summed across records.
+    format_preset: humanize
+  - name: total_thread_volume_measure
+    display_name: Total Thread Volume
+    expression: SUM(thread_volume)
+    description: Total number of support threads created/handled summed across records.
+    format_preset: humanize
+  - name: total_threads_resolved_measure
+    display_name: Total Threads Resolved
+    expression: SUM(threads_resolved)
+    description: Total number of support threads resolved summed across records.
+    format_preset: humanize
+  - name: total_sla_breaches_measure
+    display_name: Total SLA Breaches
+    expression: SUM(sla_breach_count)
+    description: Total count of SLA breaches summed across records.
+    format_preset: humanize
+  - name: average_first_response_time_mins_measure
+    display_name: Average First Response Time (mins)
+    expression: AVG(avg_frt_mins)
+    description: Average first response time in minutes across records.
+    format_preset: humanize

@@ -7,6 +7,15 @@ with source as (
     select * from {{ ref('raw_thread_events') }}
 ),
 
+deduped as (
+    select *,
+        row_number() over (
+            partition by id
+            order by occurred_at desc
+        ) as rn
+    from source
+),
+
 final as (
     select
         id                              as event_id,
@@ -17,7 +26,8 @@ final as (
         actor_type,
         actor_id,
         occurred_at::timestamp          as occurred_at
-    from source
+    from deduped
+    where rn = 1
 )
 
 select * from final

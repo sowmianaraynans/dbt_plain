@@ -1,0 +1,67 @@
+# Metrics view YAML
+# Reference documentation: https://docs.rilldata.com/reference/project-files/metrics-views
+
+version: 1
+type: metrics_view 
+
+display_name: Revenue
+connector: duckdb
+model: revenue
+timeseries: report_month
+
+dimensions:
+  - name: report_month
+    display_name: Report Month
+    column: report_month
+  - name: company_id
+    display_name: Company Id
+    column: company_id
+  - name: company_name
+    display_name: Company Name
+    column: company_name
+  - name: company_tier
+    display_name: Company Tier
+    column: company_tier
+  - name: region
+    display_name: Region
+    column: region
+  - name: is_enterprise
+    display_name: Is Enterprise
+    column: is_enterprise
+  - name: is_paying
+    display_name: Is Paying
+    column: is_paying
+  - name: movement_type
+    display_name: Movement Type
+    column: movement_type
+  - name: is_new
+    display_name: Is New
+    column: is_new
+  - name: is_churned
+    display_name: Is Churned
+    column: is_churned
+  - name: is_retained
+    display_name: Is Retained
+    column: is_retained
+
+measures:
+  - name: total_records
+    display_name: Total records
+    expression: COUNT(*)
+    description: ""
+    format_preset: humanize
+  - name: pct_customers_needing_attention_sum
+    display_name: Sum of Pct Customers Needing Attention
+    expression: SUM(pct_customers_needing_attention)
+    description: ""
+    format_preset: humanize
+  - name: avg_frt_mins_sum
+    display_name: Sum of Avg Frt Mins
+    expression: SUM(avg_frt_mins)
+    description: ""
+    format_preset: humanize
+  - name: p90_frt_mins_sum
+    display_name: Sum of P90 Frt Mins
+    expression: SUM(p90_frt_mins)
+    description: ""
+    format_preset: humanize

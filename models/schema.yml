@@ -621,118 +621,96 @@ models:
           Compare to logo_churn_pct: divergence reveals whether high-value or
           low-value accounts are churning — materially different stories for GTM.
 
-  - name: fact_mrr_monthly
+  - name: fact_company_mrr_monthly
     description: >
-      Monthly MRR movements by tier — active MRR, new MRR, churned MRR, and net new MRR.
-      Powered by stg_company_snapshots (monthly history from company_monthly_status.csv seed,
-      which simulates snapshots/company_snapshot.sql run on a schedule).
+      MRR time-series at company grain — the foundation for all revenue waterfall analytics.
+      One row per (snapshot_month, company_id). Classifies each company-month as new,
+      retained, churned, or inactive using a LAG window on stg_company_snapshots.
 
-      Replaces fact_mrr_snapshot — the current ARR snapshot is just the latest month:
-        WHERE snapshot_month = (SELECT MAX(snapshot_month) FROM fact_mrr_monthly)
+      Downstream consumers:
+        MetricFlow mrr_monthly semantic model → aggregates to any dimension at query time
+        dm_revenue_monthly                    → joins dim_company for BI consumption
 
-      Expansion/contraction MRR is always 0 with static seed data — mrr_usd does not change
-      between months. In production with Stripe, add expansion_mrr and contraction_mrr
-      for the full MRR waterfall view.
+      movement_type values:
+        new      → active this month, inactive (or absent) last month
+        retained → active both this month and last month
+        churned  → inactive this month, active last month
+        inactive → inactive both months
 
-      SELF-SERVE QUERY GUIDE:
-        Current ARR by tier:
-          SELECT company_tier, active_mrr * 12 as arr_usd, active_companies
-          FROM fact_mrr_monthly
-          WHERE snapshot_month = (SELECT MAX(snapshot_month) FROM fact_mrr_monthly)
-          ORDER BY arr_usd DESC
-
-        Is growth accelerating? (net new MRR by month):
-          SELECT snapshot_month, SUM(net_new_mrr) as total_net_new_mrr
-          FROM fact_mrr_monthly
-          GROUP BY 1 ORDER BY 1
-
-      Grain: one row per (snapshot_month, company_tier). Free tier excluded.
+      Free tier excluded. Grain: one row per (snapshot_month, company_id).
     columns:
       - name: snapshot_month
-        description: First day of the calendar month being observed.
         tests:
           - not_null
-      - name: company_tier
-        description: Pricing tier (enterprise / pro / starter). Free tier excluded — no revenue.
+      - name: company_id
         tests:
           - not_null
-      - name: active_companies
-        description: Companies with is_active = true this month.
-      - name: active_mrr
-        description: Sum of mrr_usd for active companies this month. The headline MRR number.
-      - name: active_arr
-        description: active_mrr * 12. Directional — assumes no MRR movement within the month.
-      - name: new_companies
-        description: Companies that became active this month (new or reactivated).
-      - name: new_mrr
-        description: MRR from newly active companies. Gross new revenue added this month.
-      - name: churned_companies
-        description: Companies that went inactive this month. Each = lost MRR.
-      - name: churned_mrr
-        description: >
-          MRR lost from companies that churned this month. Uses prev_mrr_usd because
-          mrr_usd is set to 0 once a company is inactive.
-      - name: net_new_mrr
-        description: >
-          new_mrr - churned_mrr. The growth signal leadership watches monthly.
-          Positive = growing. Negative = contraction. Zero = flat.
+      - name: movement_type
+        tests:
+          - not_null
+          - accepted_values:
+              name: fact_company_mrr_monthly_movement_type
+              values: ['new', 'retained', 'churned', 'inactive']
 
-  # ── Mart layer ───────────────────────────────────────────────────────────────
-  # Pre-aggregated tables designed for direct BI tool consumption.
-  # These sit above the dwh layer and remove all detail grain so that
-  # BI tools see simple monthly rows — no joins required.
 
-  - name: mart_support_monthly
+  # ── DM layer (data mart) ─────────────────────────────────────────────────────
+  # Pre-aggregated tables designed for direct BI tool consumption (Metabase, etc.).
+  # All company dimensions (company_name, region, company_tier) are baked in —
+  # no joins required in the BI tool.
+
+  - name: dm_support_monthly
     description: >
-      Monthly support operations metrics by tier. Aggregates fact_thread_measures
-      from daily × channel × priority × tier down to monthly × tier.
-      Grain: one row per (report_month, company_tier).
+      Monthly support operations metrics at company grain. Sources from fact_threads.
+      Metabase users can filter by company_name, region, or company_tier and group freely.
+      Grain: one row per (report_month, company_id).
     columns:
       - name: report_month
         tests:
           - not_null
-      - name: company_tier
+      - name: company_id
         tests:
           - not_null
       - name: resolution_rate_pct
         description: Must be between 0 and 100.
 
-  - name: mart_revenue_monthly
+  - name: dm_revenue_monthly
     description: >
-      Monthly MRR waterfall and logo movement by tier. Extends fact_mrr_monthly
-      with correctly-computed logo_churn_rate_pct (bop denominator) and ARPA.
-      Grain: one row per (report_month, company_tier).
+      Monthly MRR movement at company grain for BI consumption.
+      Sources from fact_company_mrr_monthly and joins dim_company for account
+      attributes (region, is_enterprise) and current customer health signals.
+      Excludes persistently inactive company-months (movement_type = 'inactive').
+      Grain: one row per (report_month, company_id).
     columns:
       - name: report_month
         tests:
           - not_null
-      - name: company_tier
+      - name: company_id
         tests:
           - not_null
-      - name: logo_churn_rate_pct
-        description: churned / beginning-of-period logos. Industry-standard churn rate.
+      - name: movement_type
+        description: new | retained | churned — the company's MRR status this month.
 
-  - name: mart_sla_monthly
+  - name: dm_sla_monthly
     description: >
-      Monthly SLA health by tier. Shows breach concentration and risk flag distribution.
+      Monthly SLA health at company grain. Joins stg_companies for company_name and region.
       Selection bias caveat — only company-months with at least one breach are included.
-      Grain: one row per (report_month, company_tier).
+      Grain: one row per (report_month, company_id).
     columns:
       - name: report_month
         tests:
           - not_null
-      - name: company_tier
+      - name: company_id
         tests:
           - not_null
 
-  - name: mart_customer_health
+  - name: dm_customer_health
     description: >
-      Current-state customer health snapshot by tier. Shows health status distribution,
-      at-risk count, and churn rate for CSM and leadership.
+      Current-state customer health snapshot at company grain. Sources from dim_customer,
+      joins stg_companies for region. Shows health distribution per account.
       Snapshot — refreshed on each dbt run. Not historical.
-      Grain: one row per company_tier.
+      Grain: one row per company_id.
     columns:
-      - name: company_tier
+      - name: company_id
         tests:
           - unique
           - not_null
