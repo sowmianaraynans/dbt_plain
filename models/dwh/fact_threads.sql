@@ -25,7 +25,10 @@ companies as (
     select
         company_id,
         company_name,
-        region
+        region,
+        is_enterprise,
+        is_paying,
+        mrr_usd
     from {{ ref('stg_companies') }}
 )
 
@@ -41,6 +44,9 @@ select
     co.company_name,
     t.company_tier,
     co.region,
+    co.is_enterprise,
+    co.is_paying,
+    co.mrr_usd,
 
     -- ── Thread dimensions ─────────────────────────────────────
     t.channel,
