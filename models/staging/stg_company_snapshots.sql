@@ -17,6 +17,15 @@
 
 with source as (
     select * from {{ ref('raw_company_snapshots') }}
+),
+
+deduped as (
+    select *,
+        row_number() over (
+            partition by company_id, snapshot_month
+            order by mrr_usd desc nulls last
+        ) as rn
+    from source
 )
 
 select
@@ -25,4 +34,5 @@ select
     company_tier,
     is_active::boolean      as is_active,
     mrr_usd::numeric        as mrr_usd
-from source
+from deduped
+where rn = 1

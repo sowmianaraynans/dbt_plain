@@ -6,6 +6,15 @@ with source as (
     select * from {{ ref('raw_sla_breaches') }}
 ),
 
+deduped as (
+    select *,
+        row_number() over (
+            partition by id
+            order by breached_at desc
+        ) as rn
+    from source
+),
+
 final as (
     select
         id                              as breach_id,
@@ -24,7 +33,8 @@ final as (
         breached_at::timestamp          as breached_at,
         date_trunc('week', breached_at::timestamp)   as breach_week,
         date_trunc('month', breached_at::timestamp)  as breach_month
-    from source
+    from deduped
+    where rn = 1
 )
 
 select * from final
