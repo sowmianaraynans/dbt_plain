@@ -27,14 +27,14 @@ SEED_DIR.mkdir(exist_ok=True)
 
 random.seed(42)
 
-N_COMPANIES   = 30
-N_CUSTOMERS   = 120
-N_TENANTS     = 40
-N_THREADS     = 500
+N_COMPANIES   = 60
+N_CUSTOMERS   = 400
+N_TENANTS     = 90
+N_THREADS     = 4000
 N_EVENTS_PER_THREAD = 4
 
 TIERS         = ["enterprise", "pro", "starter", "free"]
-TIER_WEIGHTS  = [0.10, 0.25, 0.35, 0.30]
+TIER_WEIGHTS  = [0.12, 0.28, 0.35, 0.25]
 CHANNELS      = ["email", "slack", "chat", "api", "microsoft_teams"]
 PRIORITIES    = ["urgent", "high", "normal", "low"]
 THREAD_STATUS = ["todo", "snoozed", "done"]
@@ -68,7 +68,13 @@ company_names = [
     "Clerk", "Resend", "Loops", "Liveblocks", "Trigger.dev", "Inngest", "Neon",
     "PlanetScale", "Turso", "Render", "Railway", "Fly.io", "Deno", "Val.town",
     "Coherence", "Zuplo", "Speakeasy", "Stainless", "Mintlify", "Fern", "Scalar",
-    "Encore", "Depot"
+    "Encore", "Depot",
+    # extra companies for realistic scale
+    "Upstash", "Ably", "Statsig", "Knock", "Courier", "Novu", "Svix", "Hookdeck",
+    "Unkey", "WorkOS", "Stytch", "Hanko", "Permit.io", "Ory", "BoxyHQ",
+    "Tinybird", "ClickHouse", "StarTree", "Imply", "Fivetran", "Airbyte",
+    "Hightouch", "Census", "Polytomic", "Grouparoo", "Datafold", "Monte Carlo",
+    "Soda", "Metaplane", "Anomalo",
 ]
 
 companies = []
@@ -171,9 +177,18 @@ thread_titles = [
     "Webhook signature verification failing", "Help center article indexing delay",
 ]
 
-agent_ids = [uid() for _ in range(8)]  # simulate 8 support agents
+agent_ids = [uid() for _ in range(12)]  # simulate 12 support agents
 agent_names = ["Alex Chen", "Priya Patel", "Tom Walker", "Sarah Kim",
-               "James O'Brien", "Maria Santos", "David Liu", "Emma Brown"]
+               "James O'Brien", "Maria Santos", "David Liu", "Emma Brown",
+               "Lena Fischer", "Noah Adeyemi", "Chloe Dupont", "Raj Mehta"]
+
+# FRT ranges by tier (mins): enterprise SLA = 60 min target, pro = 240, starter = 1440
+FRT_RANGES = {
+    "enterprise": (5, 180),
+    "pro":        (20, 600),
+    "starter":    (60, 2000),
+    "free":       (120, 3000),
+}
 
 threads = []
 thread_ids = []
@@ -181,18 +196,20 @@ for _ in range(N_THREADS):
     tid = uid()
     thread_ids.append(tid)
     customer = random.choice(customers)
-    created = ts(days_ago_max=90, days_ago_min=0)
+    created = ts(days_ago_max=365, days_ago_min=0)
     created_dt = datetime.strptime(created, "%Y-%m-%dT%H:%M:%SZ")
 
-    status = random.choices(THREAD_STATUS, weights=[0.35, 0.10, 0.55])[0]
+    status = random.choices(THREAD_STATUS, weights=[0.30, 0.08, 0.62])[0]
     priority = random.choices(PRIORITIES, weights=[0.05, 0.15, 0.60, 0.20])[0]
     channel = random.choices(CHANNELS, weights=[0.40, 0.25, 0.15, 0.15, 0.05])[0]
 
-    first_response_mins = random.randint(2, 480) if status != "todo" else None
-    resolution_mins = (random.randint(first_response_mins or 5, 4320)
+    tier = customer["company_tier"]
+    frt_lo, frt_hi = FRT_RANGES[tier]
+    first_response_mins = random.randint(frt_lo, frt_hi) if status != "todo" else None
+    resolution_mins = (random.randint(first_response_mins or frt_lo, frt_hi * 8)
                        if status == "done" else None)
 
-    assigned_agent_idx = random.randint(0, 7)
+    assigned_agent_idx = random.randint(0, 11)
 
     threads.append({
         "id":                        tid,
