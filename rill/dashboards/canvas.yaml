@@ -1,23 +1,27 @@
-# Explore YAML
-# Reference documentation: https://docs.rilldata.com/reference/project-files/canvas-dashboards
-
 type: canvas
 display_name: "Canvas Dashboard"
+
+# Keep this file focused on valid canvas schema and components.
+# All components query the `revenue` metrics view.
+
 defaults:
-  time_range: PT24H
-  comparison_mode: time
+  time_range: inf
+  filters: {}
+
 rows:
   - items:
-      - kpi_grid:
-          hide_time_range: true
+      - width: 12
+        kpi_grid:
+          metrics_view: revenue
           measures:
             - active_companies
             - active_mrr
             - new_mrr
             - churned_mrr
-          metrics_view: revenue
+          comparison:
+            - percent_change
+            - previous
           sparkline: bottom
-        width: 6
     height: 40px
   - items:
       - combo_chart:
@@ -26,51 +30,28 @@ rows:
             legendOrientation: top
             type: value
           metrics_view: revenue
+          title: Active MRR over time
           x:
             field: report_month
-            limit: 20
-            sort: -y
             type: temporal
           y1:
-            field: active_companies
+            field: active_mrr
             mark: bar
             type: quantitative
             zeroBasedOrigin: true
           y2:
-            field: active_mrr
+            field: active_companies
             mark: line
             type: quantitative
             zeroBasedOrigin: true
         width: 12
-    height: 40px
   - items:
-      - stacked_bar:
+      - width: 12
+        table:
           metrics_view: revenue
-          color:
-            field: company_tier
-            type: nominal
-          x:
-            field: report_month
-            limit: 20
-            sort: -y
-            type: temporal
-            showAxisTitle: true
-          y:
-            field: active_companies
-            type: quantitative
-            zeroBasedOrigin: true
-            showAxisTitle: true
-          title: Active Companies by Tier
-        width: 12
-    height: 40px
-  - items:
-      - leaderboard:
-          metrics_view: revenue
-          measures:
-            - active_mrr
-          dimensions:
-            - report_month
+          title: Top companies by Active MRR
+          columns:
             - company_name
-            - company_tier
-          num_rows: 7
-        width: 12
+            - active_mrr
+          hide_totals_row: true
+    height: 40px
