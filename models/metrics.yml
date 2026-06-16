@@ -74,6 +74,18 @@ semantic_models:
       - name: label
         type: categorical
         label: Thread Label
+      - name: is_enterprise
+        type: categorical
+        label: Enterprise Account
+        description: true for enterprise tier accounts — use to filter to high-touch customers
+      - name: is_paying
+        type: categorical
+        label: Paying Account
+        description: true for enterprise or pro tier — excludes starter and free accounts
+      - name: mrr_usd
+        type: categorical
+        label: MRR (USD)
+        description: Monthly recurring revenue for the company. Directional — replace with Stripe for billing-accurate MRR.
 
     measures:
       # Additive volume — one flag per thread row, sum freely across any dimension
@@ -116,6 +128,23 @@ semantic_models:
         description: Resolved threads with a recorded resolution time.
         agg: sum
         expr: "CASE WHEN is_resolved AND resolution_time_mins IS NOT NULL THEN 1 ELSE 0 END"
+
+      # Additional volume measures — present in fact_thread_measures, now in MetricFlow
+      - name: open_thread_count
+        label: Open Thread Count
+        description: Threads not yet resolved (evaluated at run time).
+        agg: sum
+        expr: "CASE WHEN NOT is_resolved THEN 1 ELSE 0 END"
+      - name: high_priority_thread_count
+        label: High Priority Thread Count
+        description: Threads with priority = urgent or high.
+        agg: sum
+        expr: "CASE WHEN is_high_priority THEN 1 ELSE 0 END"
+      - name: sum_messages
+        label: Sum Messages
+        description: Total messages across all threads. Divide by thread_count for avg messages per thread.
+        agg: sum
+        expr: message_count
 
   # ── SLA compliance ────────────────────────────────────────────────────────────
   - name: sla_performance_monthly
@@ -236,19 +265,19 @@ semantic_models:
   # ── MRR time-series ───────────────────────────────────────────────────────────
   - name: mrr_monthly
     description: >
-      Monthly MRR movements by tier — active, new, churned, net new, and ARPA.
-      Grain: one row per (snapshot_month, company_tier).
-      Powered by stg_company_snapshots (synthetic monthly history in demo;
-      replace with dbt snapshot output in production).
+      Monthly MRR movements at company grain — one row per (snapshot_month, company_id).
+      MetricFlow aggregates to tier or any other dimension at query time.
+      Powered by fact_company_mrr_monthly — the single source of truth for all
+      revenue waterfall and logo movement analytics.
       mrr_usd is a directional signal — replace with Stripe for billing-accurate MRR.
-    model: ref('fact_mrr_monthly')
+    model: ref('fact_company_mrr_monthly')
     defaults:
       agg_time_dimension: snapshot_month
 
     entities:
-      - name: mrr_slice
+      - name: company_month
         type: primary
-        expr: "snapshot_month || '|' || company_tier"
+        expr: "snapshot_month || '|' || company_id"
 
     dimensions:
       - name: snapshot_month
@@ -260,6 +289,10 @@ semantic_models:
         type: categorical
         label: Company Tier
         description: enterprise / pro / starter
+      - name: movement_type
+        type: categorical
+        label: Movement Type
+        description: new | retained | churned | inactive
 
     measures:
       - name: active_mrr_sum
@@ -277,26 +310,31 @@ semantic_models:
         description: MRR lost from companies that went inactive this month.
         agg: sum
         expr: churned_mrr
-      - name: net_new_mrr_sum
-        label: Net New MRR Sum
-        description: new_mrr minus churned_mrr.
+      - name: retained_mrr_sum
+        label: Retained MRR Sum
+        description: MRR from companies active both this month and last month.
         agg: sum
-        expr: net_new_mrr
+        expr: retained_mrr
       - name: active_company_count
         label: Active Company Count
-        description: Companies with is_active = true this month.
+        description: Companies active this month.
         agg: sum
-        expr: active_companies
+        expr: "CASE WHEN is_active THEN 1 ELSE 0 END"
       - name: new_company_count
         label: New Company Count
         description: Companies that became active this month (first activation or reactivation).
         agg: sum
-        expr: new_companies
+        expr: "CASE WHEN is_new THEN 1 ELSE 0 END"
       - name: churned_company_count
         label: Churned Company Count
         description: Companies that went inactive this month.
         agg: sum
-        expr: churned_companies
+        expr: "CASE WHEN is_churned THEN 1 ELSE 0 END"
+      - name: retained_company_count
+        label: Retained Company Count
+        description: Companies active both this month and last month.
+        agg: sum
+        expr: "CASE WHEN is_retained THEN 1 ELSE 0 END"
 
 
 # ── Metrics ────────────────────────────────────────────────────────────────────
@@ -343,6 +381,47 @@ metrics:
     type: ratio
     type_params:
       numerator: threads_resolved
+      denominator: thread_volume
+
+  - name: threads_open
+    label: Open Threads
+    description: >
+      Threads not yet resolved, evaluated at the time of the dbt run.
+      Rising open count without rising resolution rate signals a growing backlog.
+      Slice by company_tier or priority to identify where the backlog is concentrated.
+    type: simple
+    type_params:
+      measure: open_thread_count
+
+  - name: high_priority_threads
+    label: High Priority Threads
+    description: >
+      Threads with priority = urgent or high.
+      High values relative to thread_volume signal elevated customer urgency.
+      Slice by channel or company_tier to pinpoint the source.
+    type: simple
+    type_params:
+      measure: high_priority_thread_count
+
+  - name: total_messages
+    label: Total Messages
+    description: >
+      Sum of all messages across threads in the period.
+      Building block for avg_messages_per_thread.
+    type: simple
+    type_params:
+      measure: sum_messages
+
+  - name: avg_messages_per_thread
+    label: Avg Messages per Thread
+    description: >
+      Average number of messages per support thread.
+      Proxy for conversation complexity — higher values often indicate
+      unclear first responses, ambiguous issues, or back-and-forth escalations.
+      Computed as total_messages / thread_volume for correct weighting.
+    type: ratio
+    type_params:
+      numerator: total_messages
       denominator: thread_volume
 
   # ── Response and resolution speed ────────────────────────────────────────────
@@ -442,7 +521,7 @@ metrics:
   # return customers who are active TODAY, not who were active then.
   #
   # For logo-level active/churn time-series, use the company-grain metrics below
-  # (active_company_count, logo_churn_count) which come from fact_mrr_monthly
+  # (active_company_count, logo_churn_count) which come from fact_company_mrr_monthly
   # and correctly reflect the state in each snapshot month.
 
   - name: at_risk_customers
