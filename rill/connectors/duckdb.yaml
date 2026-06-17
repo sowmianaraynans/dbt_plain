@@ -2,4 +2,4 @@ type: connector
 
 driver: duckdb
 init_sql: |
-  ATTACH '/Users/sowmi/dbt_plain/plain_analytics.duckdb' AS plain_analytics (READ_ONLY);
+  ATTACH '../plain_analytics.duckdb' AS plain_analytics (READ_ONLY);

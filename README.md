@@ -27,6 +27,7 @@ Internal Plain stakeholders who need a single, consistent view of the business:
 | **DuckDB** | Local warehouse — zero infrastructure, portable, BigQuery-compatible SQL |
 | **dbt-core** | Transformations, tests, lineage, documentation, MetricFlow metric definitions |
 | **Python + Faker** | Mock seed data mirroring Plain's GraphQL API field shapes |
+| **Rill** | Local BI layer — pre-built dashboards over the DuckDB mart tables |
 
 > Adapter swap: replace `dbt-duckdb` with `dbt-bigquery` in `requirements.txt` and update `profiles.yml`. Models are identical.
 
@@ -88,7 +89,22 @@ Each layer has a clear contract. Analysts always know which tier they're on. Sta
 
 The mart tables in `main_mart.*` are the target schema for BI consumption. No joins required — each mart is pre-aggregated to the leadership reporting grain.
 
-**Metabase (recommended for local demo)**
+**Rill (included — recommended for local demo)**
+
+Rill dashboards are pre-built in the `rill/` directory and connect directly to the DuckDB file.
+
+```bash
+# Install Rill (one-time)
+curl -s https://cdn.rilldata.com/install.sh | bash
+# or: brew install rilldata/tap/rill
+
+# Run dbt first to populate the DuckDB file, then start Rill
+cd rill && rill start
+```
+
+Open [http://localhost:9009](http://localhost:9009) — dashboards load immediately.
+
+**Metabase**
 
 1. Install the [DuckDB Metabase driver](https://github.com/motherduckdb/metabase-duckdb-driver)
 2. Connect to the local DuckDB file: `plain_analytics.duckdb`
@@ -177,6 +193,9 @@ dbt test
 
 # 6. Explore docs and lineage
 dbt docs generate && dbt docs serve
+
+# 7. Open Rill dashboards (install once: curl -s https://cdn.rilldata.com/install.sh | bash)
+cd rill && rill start
 ```
 
 ---
